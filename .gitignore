@@ -1,0 +1,6 @@
+/backups/
+/build/
+/report/
+__pycache__/
+*.py[cod]
+*.tmp

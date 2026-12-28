@@ -13,7 +13,17 @@ DLL = 'Unity.Localization.dll'
 HELPER = 'OfficeRussian.dll'
 ORIG = '1E8F9A0C9F1DC011E1338BCED4C64D6ED8194715CA0FBF782540DD6D76055D7E'
 MOD = '481D6CED6DE0538EE727E22D82FB337F7B31B7AC0499C0BEFC2625C51BF13C70'
-HELP = '85B944F562EA9CDBD567FE47A8B5157CFC6541B1D7609A0ED08E1CBD56AAA74F'
+FONT = 'thin_pixel-7.ttf'
+FONT_HASH = '40C895C0762ECD1CEA0082CBD05C169BECBE065F6B7AE6B939162337D49F0FB8'
+SCRIPT = 'Assembly-CSharp.dll'
+PREVIOUS_SCRIPT_ORIG = '8CA2280F32F744F6C1E6C8EDEDC0C5D1D7407415E1E6F24EACC5F269EC3C3093'
+PREVIOUS_SCRIPT_MOD = '42E21A46EE07546556554E0919C44AADA5955B8D408D07DEC5158DE814D90376'
+SCRIPT_ORIG = '5E7C997A814D4CD88D9510AD019700488E6850417592B863114FEACDECF734FD'
+SCRIPT_MOD = '4550ADF7B66B92869A1B1C15F886D3AD9D39BF9A3F9066F52EE10AD278410E1D'
+HELP = '6363F1C47FA35258355A8DAE108BE3186B13E9A61E07854CF11EA06A0649C4EE'
+THIN_HELP = 'B5B0D971384619E731E5170D705ADBCADC4ABFC3F03032973DD6BE71E128083D'
+SPACING_HELP = '04A94A658706DFD1041074EA4D14BE456141F046085CF5754FC22837A5C3993A'
+PREVIOUS_HELP = '85B944F562EA9CDBD567FE47A8B5157CFC6541B1D7609A0ED08E1CBD56AAA74F'
 
 def read(p):
     def unique(items):
@@ -84,25 +94,59 @@ def build(now,memory):
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest().upper() if p.exists() else None
 
+def ensure_dialogue_patch(source):
+    target=BIN/SCRIPT
+    cached=digest(target)
+    if cached==SCRIPT_MOD: return
+    if cached not in (None,PREVIOUS_SCRIPT_MOD): raise RuntimeError('Проверьте runtime/Assembly-CSharp.dll')
+    if digest(source)!=SCRIPT_ORIG: raise RuntimeError('Не найден оригинал Assembly-CSharp.dll')
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory(dir=ROOT/'build') as folder:
+        output=Path(folder)/SCRIPT
+        subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',
+                        ROOT/'src/patch-dialogue.ps1',source.parent,BIN/HELPER,output,
+                        ROOT/'src/Mono.Cecil.dll',source],check=True)
+        if digest(output)!=SCRIPT_MOD: raise RuntimeError('Ошибка сборки модуля диалогов')
+        write(target,output.read_bytes())
+
 def install(data):
     if subprocess.check_output(['powershell.exe','-NoProfile','-Command','[Diagnostics.Process]::GetProcessesByName("PeepingHG2").Length']).strip()!=b'0':
         raise RuntimeError('Сначала закройте игру.')
     dll=GAME/'Managed'/DLL
     helper=dll.with_name(HELPER)
     backup=dll.with_name(DLL+'.before-ru.bak')
-    if digest(dll) not in (ORIG,MOD) or digest(helper) not in (None,HELP) or digest(backup) not in (None,ORIG):
+    if digest(dll) not in (ORIG,MOD) or digest(helper) not in (None,HELP,PREVIOUS_HELP,SPACING_HELP,THIN_HELP) or digest(backup) not in (None,ORIG):
         raise RuntimeError('Версия DLL изменилась. Нужна адаптация модуля. Файлы игры не изменены.')
     if digest(BIN/DLL)!=MOD or digest(BIN/HELPER)!=HELP: raise RuntimeError('Проверьте файлы runtime')
     if not backup.exists() and digest(dll)!=ORIG: raise RuntimeError('Не найдена исходная DLL')
+    if digest(BIN/FONT)!=FONT_HASH or digest(GAME/FONT) not in (None,FONT_HASH):
+        raise RuntimeError('Проверьте файл Thin Pixel-7')
+    script=dll.with_name(SCRIPT)
+    original=script.with_name(SCRIPT+'.before-ru.bak')
+    if digest(script) not in (SCRIPT_ORIG,SCRIPT_MOD):
+        raise RuntimeError('Версия Assembly-CSharp.dll изменилась. Нужна адаптация модуля диалогов.')
+    saved=digest(original)
+    if saved!=SCRIPT_ORIG and (saved not in (None,PREVIOUS_SCRIPT_ORIG) or digest(script)!=SCRIPT_ORIG):
+        raise RuntimeError('Проверьте оригинал Assembly-CSharp.dll')
+    ensure_dialogue_patch(original if saved==SCRIPT_ORIG else script)
     target=GAME/TSV
     different=not target.exists() or target.read_bytes()!=data
     if different and target.exists():
         write(ROOT/'backups'/datetime.now().strftime('%Y%m%d-%H%M%S-%f')/TSV,target.read_bytes())
+    if saved==PREVIOUS_SCRIPT_ORIG:
+        archive=ROOT/'backups'/saved/SCRIPT
+        if not archive.exists(): write(archive,original.read_bytes())
+        if digest(archive)!=saved: raise RuntimeError('Invalid Assembly-CSharp.dll archive')
+    if saved!=SCRIPT_ORIG: write(original,script.read_bytes())
+    if digest(original)!=SCRIPT_ORIG: raise RuntimeError('Не удалось сохранить оригинал Assembly-CSharp.dll')
     if not backup.exists(): shutil.copyfile(dll,backup)
-    if not helper.exists(): write(helper,(BIN/HELPER).read_bytes())
+    if not (GAME/FONT).exists(): write(GAME/FONT,(BIN/FONT).read_bytes())
+    if digest(GAME/FONT)!=FONT_HASH: raise RuntimeError('Ошибка установки Thin Pixel-7')
+    if digest(helper)!=HELP: write(helper,(BIN/HELPER).read_bytes())
     if different: write(target,data)
     if digest(dll)==ORIG: write(dll,(BIN/DLL).read_bytes())
-    if target.read_bytes()!=data or digest(dll)!=MOD or digest(helper)!=HELP: raise RuntimeError('Ошибка установки')
+    if digest(script)!=SCRIPT_MOD: write(script,(BIN/SCRIPT).read_bytes())
+    if digest(script)!=SCRIPT_MOD or target.read_bytes()!=data or digest(dll)!=MOD or digest(helper)!=HELP: raise RuntimeError('Ошибка установки')
     print('Установленная версия совпадает со сборкой.')
 
 def main(action):

@@ -4,3 +4,5 @@
 __pycache__/
 *.py[cod]
 *.tmp
+/runtime/Assembly-CSharp.dll
+/.idea/

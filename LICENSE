@@ -1,0 +1,53 @@
+MIT License
+
+Copyright (c) 2026 tomas-light
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+На что распространяется лицензия
+
+Лицензия MIT распространяется на код русификатора, скрипты, документацию
+и русский перевод в пределах прав авторов проекта. Вы можете использовать,
+изменять и распространять эти материалы, сохраняя уведомление об авторских
+правах и текст лицензии.
+
+Лицензия проекта не даёт прав на оригинальные тексты и код игры, компоненты
+Unity и другие сторонние материалы. Это относится и к стороннему коду
+в изменённых файлах Assembly-CSharp.dll и Unity.Localization.dll.
+
+Шрифт Thin Pixel-7
+
+Автор — Александр Сизенко (Sizenko Alexander, Style-7).
+Сайт автора — http://www.styleseven.com/
+
+У шрифта своя лицензия. Автор разрешает бесплатно использовать шрифт
+дома и в бесплатных программах с указанием авторства. Для коммерческого
+использования нужно связаться с автором. Полные условия приведены
+в файле thin_pixel-7.txt в архиве и в папке download в репозитории.
+
+Библиотеки для сборки
+
+Для зависимостей в runtime/lib действуют их собственные лицензии.
+Для src/Mono.Cecil.dll действуют приведённые выше условия MIT
+со следующими уведомлениями об авторских правах.
+
+Copyright (c) 2008 - 2015 Jb Evain
+Copyright (c) 2008 - 2011 Novell, Inc.

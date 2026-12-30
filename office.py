@@ -1,5 +1,5 @@
 """Local translation memory and Steam update helper."""
-import base64, hashlib, json, os, re, shutil, subprocess, sys
+import base64, hashlib, io, json, os, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
 from datetime import datetime
 ROOT = Path(__file__).resolve().parent
@@ -120,6 +120,40 @@ def ensure_dialogue_patch(source):
         if digest(output)!=SCRIPT_MOD: raise RuntimeError('Ошибка сборки модуля диалогов')
         write(target,output.read_bytes())
 
+def prepare_download(data):
+    managed=GAME/'Managed'
+    script=managed/SCRIPT
+    script_hash=digest(script)
+    if digest(managed/DLL) not in (ORIG,MOD) or script_hash not in (SCRIPT_ORIG,SCRIPT_MOD,*UPGRADABLE_SCRIPTS):
+        raise RuntimeError('Словарь собран. Версия игры изменилась, папка download и архив не обновлены.')
+    for name,expected in ((DLL,MOD),(HELPER,HELP),(FONT,FONT_HASH)):
+        if digest(BIN/name)!=expected: raise RuntimeError(f'Проверьте runtime/{name}')
+    ensure_dialogue_patch(script if script_hash==SCRIPT_ORIG else managed/(SCRIPT+'.before-ru.bak'))
+
+    folder=ROOT/'download'
+    # Only ship these files, even if the game or download folder contains other mods.
+    files={
+        f'PeepingHG2_Data/{TSV}': data,
+        f'PeepingHG2_Data/{FONT}': (BIN/FONT).read_bytes(),
+        **{f'PeepingHG2_Data/Managed/{name}': (BIN/name).read_bytes() for name in (SCRIPT,DLL,HELPER)},
+        'LICENSE.txt': (ROOT/'LICENSE').read_text(encoding='utf-8').encode('utf-8'),
+        'thin_pixel-7.txt': (BIN/'thin_pixel-7.txt').read_bytes(),
+    }
+    archive=io.BytesIO()
+    with zipfile.ZipFile(archive,'w') as package:
+        for name,content in files.items():
+            # Fixed ZIP metadata makes repeated builds byte-identical.
+            package.writestr(zipfile.ZipInfo(name),content,compress_type=zipfile.ZIP_DEFLATED)
+    outputs={folder/name:content for name,content in files.items()}
+    release=ROOT/'build'/'Peeping-Office-Worker-RU.zip'
+    outputs[release]=archive.getvalue()
+    for path,content in outputs.items():
+        if not path.exists() or path.read_bytes()!=content:
+            write(path,content)
+            print(f'Обновлён {path.relative_to(ROOT)}')
+    print('Файлы для игроков готовы в папке download.')
+    print(f'Архив для GitHub Releases: {release}')
+
 def install(data):
     if subprocess.check_output(['powershell.exe','-NoProfile','-Command','[Diagnostics.Process]::GetProcessesByName("PeepingHG2").Length']).strip()!=b'0':
         raise RuntimeError('Сначала закройте игру.')
@@ -174,7 +208,10 @@ def main(action):
             write(ROOT/'backups'/datetime.now().strftime('%Y%m%d-%H%M%S-%f')/BASE.name,BASE.read_bytes())
             save(BASE,now)
         print('Текущие оригиналы приняты за основу сравнения.')
-    elif action!='build': raise ValueError(action)
+    elif action=='build':
+        if pending: print('Словарь собран. В переводе есть пропуски, папка download и архив не обновлены.')
+        else: prepare_download(data)
+    else: raise ValueError(action)
 
 if __name__=='__main__': main(sys.argv[1] if len(sys.argv)>1 else 'scan')
 

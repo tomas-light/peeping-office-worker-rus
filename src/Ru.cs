@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Localization;
 using UnityEngine.Localization.Settings;
+using UnityEngine.Localization.Tables;
 using TMPro;
 public static class OfficeRussian {
  static Locale english;
@@ -33,10 +34,25 @@ public static class OfficeRussian {
  public static Locale Source(Locale locale){
   return locale!=null && locale.Identifier.Code=="ru" && english!=null ? english : locale;
  }
- public static string Translate(string value){
-  if(text==null || string.IsNullOrEmpty(value))return value;
+ static bool IsRussian(){
   var op=LocalizationSettings.SelectedLocaleAsync;
-  if(!op.IsValid() || !op.IsDone || op.Result==null || op.Result.Identifier.Code!="ru")return value;
+  return op.IsValid() && op.IsDone && op.Result!=null && op.Result.Identifier.Code=="ru";
+ }
+ public static string GetSpeakerOverride(TableReference table, TableEntryReference entry){
+  switch(entry.KeyId){
+   // fake_ceremony_sex_029 begins Ann's whispered request.
+   case 83374280525271068L:
+    return table.TableCollectionNameGuid==new Guid("3bdb0ee7efa6dc4419cca377b74860ec")
+     && IsRussian() ? "AnnShimizu" : null;
+   // Ichika_footjob_57 is first-person narration between Ichika's lines.
+   case 1182527180907L:
+    return table.TableCollectionNameGuid==new Guid("411173680cee0624497721d402bdf6a4")
+     && IsRussian() ? "Narration" : null;
+   default: return null;
+  }
+ }
+ public static string Translate(string value){
+  if(text==null || string.IsNullOrEmpty(value) || !IsRussian())return value;
   string result;
   return text.TryGetValue(value,out result)?result:value;
  }
@@ -60,8 +76,7 @@ public static class OfficeRussian {
   if(dirty.Count == 0) return;
   pending.AddRange(dirty);
   dirty.Clear();
-  var op = LocalizationSettings.SelectedLocaleAsync;
-  bool russian = op.IsValid() && op.IsDone && op.Result != null && op.Result.Identifier.Code == "ru";
+  bool russian = IsRussian();
   foreach(var label in pending) {
    if(label == null) continue;
    try { UpdateSpacing(label,russian); }
@@ -150,9 +165,7 @@ public static class OfficeRussian {
  public static void PrepareLocalizedText(TMP_Text label) {
   if(label==null || thin==null) return;
   try {
-   var op=LocalizationSettings.SelectedLocaleAsync;
-   bool ru=op.IsValid() && op.IsDone && op.Result!=null && op.Result.Identifier.Code=="ru";
-   ApplyStyle(label,ru);
+   ApplyStyle(label,IsRussian());
   } catch(Exception e) { Debug.LogException(e); }
  }
 

@@ -19,8 +19,19 @@ SCRIPT = 'Assembly-CSharp.dll'
 PREVIOUS_SCRIPT_ORIG = '8CA2280F32F744F6C1E6C8EDEDC0C5D1D7407415E1E6F24EACC5F269EC3C3093'
 PREVIOUS_SCRIPT_MOD = '42E21A46EE07546556554E0919C44AADA5955B8D408D07DEC5158DE814D90376'
 SCRIPT_ORIG = '5E7C997A814D4CD88D9510AD019700488E6850417592B863114FEACDECF734FD'
-SCRIPT_MOD = '4550ADF7B66B92869A1B1C15F886D3AD9D39BF9A3F9066F52EE10AD278410E1D'
-HELP = '6363F1C47FA35258355A8DAE108BE3186B13E9A61E07854CF11EA06A0649C4EE'
+SCRIPT_MOD = '23883CA83C601E723657261306A7E0219A90D9E9D3ADC0095E77894A567AF4D4'
+# Earlier patches built from SCRIPT_ORIG can be upgraded in place.
+UPGRADABLE_SCRIPTS = (
+    '4550ADF7B66B92869A1B1C15F886D3AD9D39BF9A3F9066F52EE10AD278410E1D',
+    '69BB5A017AF84D704D22E1BF8AA3A8DC66C19AC4630C830CD5F578AF4437DB41',
+    'EF392239593A458CDD125E7E65ADA216A0731A0EC55706C375D70CC15F5DE4C4',
+)
+HELP = '7472B59844E782FC82E6E9BE457D947237138E138BFDDBA4069151B5E2813A72'
+UPGRADABLE_HELPERS = (
+    '6363F1C47FA35258355A8DAE108BE3186B13E9A61E07854CF11EA06A0649C4EE',
+    '5F65F891F5AF3C26847B03B92A6A97DF17405848440C179DDF06F5BAF7EBFA61',
+    'F9AC4CAF26B697EE8454C72C0CC70CFD4E8614C9E2A4A77BEC5C275F75813128',
+)
 THIN_HELP = 'B5B0D971384619E731E5170D705ADBCADC4ABFC3F03032973DD6BE71E128083D'
 SPACING_HELP = '04A94A658706DFD1041074EA4D14BE456141F046085CF5754FC22837A5C3993A'
 PREVIOUS_HELP = '85B944F562EA9CDBD567FE47A8B5157CFC6541B1D7609A0ED08E1CBD56AAA74F'
@@ -98,7 +109,7 @@ def ensure_dialogue_patch(source):
     target=BIN/SCRIPT
     cached=digest(target)
     if cached==SCRIPT_MOD: return
-    if cached not in (None,PREVIOUS_SCRIPT_MOD): raise RuntimeError('Проверьте runtime/Assembly-CSharp.dll')
+    if cached not in (None,PREVIOUS_SCRIPT_MOD,*UPGRADABLE_SCRIPTS): raise RuntimeError('Проверьте runtime/Assembly-CSharp.dll')
     if digest(source)!=SCRIPT_ORIG: raise RuntimeError('Не найден оригинал Assembly-CSharp.dll')
     from tempfile import TemporaryDirectory
     with TemporaryDirectory(dir=ROOT/'build') as folder:
@@ -115,7 +126,7 @@ def install(data):
     dll=GAME/'Managed'/DLL
     helper=dll.with_name(HELPER)
     backup=dll.with_name(DLL+'.before-ru.bak')
-    if digest(dll) not in (ORIG,MOD) or digest(helper) not in (None,HELP,PREVIOUS_HELP,SPACING_HELP,THIN_HELP) or digest(backup) not in (None,ORIG):
+    if digest(dll) not in (ORIG,MOD) or digest(helper) not in (None,HELP,*UPGRADABLE_HELPERS,PREVIOUS_HELP,SPACING_HELP,THIN_HELP) or digest(backup) not in (None,ORIG):
         raise RuntimeError('Версия DLL изменилась. Нужна адаптация модуля. Файлы игры не изменены.')
     if digest(BIN/DLL)!=MOD or digest(BIN/HELPER)!=HELP: raise RuntimeError('Проверьте файлы runtime')
     if not backup.exists() and digest(dll)!=ORIG: raise RuntimeError('Не найдена исходная DLL')
@@ -123,7 +134,7 @@ def install(data):
         raise RuntimeError('Проверьте файл Thin Pixel-7')
     script=dll.with_name(SCRIPT)
     original=script.with_name(SCRIPT+'.before-ru.bak')
-    if digest(script) not in (SCRIPT_ORIG,SCRIPT_MOD):
+    if digest(script) not in (SCRIPT_ORIG,SCRIPT_MOD,*UPGRADABLE_SCRIPTS):
         raise RuntimeError('Версия Assembly-CSharp.dll изменилась. Нужна адаптация модуля диалогов.')
     saved=digest(original)
     if saved!=SCRIPT_ORIG and (saved not in (None,PREVIOUS_SCRIPT_ORIG) or digest(script)!=SCRIPT_ORIG):

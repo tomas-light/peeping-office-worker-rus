@@ -3,6 +3,7 @@
 /report/
 __pycache__/
 *.py[cod]
+/.venv/
 *.tmp
 *.zip
 /runtime/Assembly-CSharp.dll

@@ -4,7 +4,6 @@ from pathlib import Path
 from datetime import datetime
 ROOT = Path(__file__).resolve().parent
 DATA, BIN = ROOT/'data', ROOT/'runtime'
-sys.path.insert(0, str(BIN/'lib'))
 GAME = Path((ROOT/'game.txt').read_text(encoding='utf-8-sig').strip())/'PeepingHG2_Data'
 BASE = DATA/'baseline.json'
 MEM = DATA/'translations.json'
@@ -53,7 +52,10 @@ def save(p,obj):
     write(p,(json.dumps(obj,ensure_ascii=False,indent=2)+'\n').encode())
 
 def extract():
-    import UnityPy
+    try:
+        import UnityPy
+    except ModuleNotFoundError as error:
+        raise SystemExit(f'Не найден модуль {error.name}. Установите зависимости по инструкции в CONTRIBUTING.md.') from error
     path=GAME/'StreamingAssets/aa/StandaloneWindows64'
     files=list(path.glob('localization-string-tables-english*.bundle'))
     if len(files)!=1: raise ValueError(f'Ожидался один английский пакет, найдено {len(files)}')
@@ -110,7 +112,15 @@ def ensure_dialogue_patch(source):
     cached=digest(target)
     if cached==SCRIPT_MOD: return
     if cached not in (None,PREVIOUS_SCRIPT_MOD,*UPGRADABLE_SCRIPTS): raise RuntimeError('Проверьте runtime/Assembly-CSharp.dll')
-    if digest(source)!=SCRIPT_ORIG: raise RuntimeError('Не найден оригинал Assembly-CSharp.dll')
+    # Prefer the verified release DLL. A manual ZIP install has no .before-ru.bak.
+    for path in (ROOT/'download'/'PeepingHG2_Data'/'Managed'/SCRIPT, GAME/'Managed'/SCRIPT):
+        if not path.is_file(): continue
+        data=path.read_bytes()
+        if hashlib.sha256(data).hexdigest().upper()==SCRIPT_MOD:
+            write(target,data)
+            return
+    if digest(source)!=SCRIPT_ORIG:
+        raise RuntimeError('Не найден оригинал Assembly-CSharp.dll. Проверьте целостность файлов игры в Steam.')
     from tempfile import TemporaryDirectory
     with TemporaryDirectory(dir=ROOT/'build') as folder:
         output=Path(folder)/SCRIPT
@@ -154,25 +164,35 @@ def prepare_download(data):
     print('Файлы для игроков готовы в папке download.')
     print(f'Архив для GitHub Releases: {release}')
 
+def check_backup(library,backup,expected,*previous):
+    saved=digest(backup)
+    if saved not in (None,expected,*previous):
+        action='Перенесите эту копию в отдельную папку и повторите установку.'
+        if digest(library)!=expected:
+            action='Сначала проверьте целостность файлов игры в Steam. '+action
+        raise RuntimeError(f'Резервная копия «{backup}» не прошла проверку. {action}')
+    return saved
+
 def install(data):
     if subprocess.check_output(['powershell.exe','-NoProfile','-Command','[Diagnostics.Process]::GetProcessesByName("PeepingHG2").Length']).strip()!=b'0':
         raise RuntimeError('Сначала закройте игру.')
     dll=GAME/'Managed'/DLL
     helper=dll.with_name(HELPER)
     backup=dll.with_name(DLL+'.before-ru.bak')
-    if digest(dll) not in (ORIG,MOD) or digest(helper) not in (None,HELP,*UPGRADABLE_HELPERS,PREVIOUS_HELP,SPACING_HELP,THIN_HELP) or digest(backup) not in (None,ORIG):
+    if digest(dll) not in (ORIG,MOD) or digest(helper) not in (None,HELP,*UPGRADABLE_HELPERS,PREVIOUS_HELP,SPACING_HELP,THIN_HELP):
         raise RuntimeError('Версия DLL изменилась. Нужна адаптация модуля. Файлы игры не изменены.')
     if digest(BIN/DLL)!=MOD or digest(BIN/HELPER)!=HELP: raise RuntimeError('Проверьте файлы runtime')
-    if not backup.exists() and digest(dll)!=ORIG: raise RuntimeError('Не найдена исходная DLL')
+    if check_backup(dll,backup,ORIG) is None and digest(dll)!=ORIG:
+        raise RuntimeError('Нет оригинала Unity.Localization.dll. Проверьте целостность файлов игры в Steam и повторите установку.')
     if digest(BIN/FONT)!=FONT_HASH or digest(GAME/FONT) not in (None,FONT_HASH):
         raise RuntimeError('Проверьте файл Thin Pixel-7')
     script=dll.with_name(SCRIPT)
     original=script.with_name(SCRIPT+'.before-ru.bak')
     if digest(script) not in (SCRIPT_ORIG,SCRIPT_MOD,*UPGRADABLE_SCRIPTS):
         raise RuntimeError('Версия Assembly-CSharp.dll изменилась. Нужна адаптация модуля диалогов.')
-    saved=digest(original)
-    if saved!=SCRIPT_ORIG and (saved not in (None,PREVIOUS_SCRIPT_ORIG) or digest(script)!=SCRIPT_ORIG):
-        raise RuntimeError('Проверьте оригинал Assembly-CSharp.dll')
+    saved=check_backup(script,original,SCRIPT_ORIG,PREVIOUS_SCRIPT_ORIG)
+    if saved!=SCRIPT_ORIG and digest(script)!=SCRIPT_ORIG:
+        raise RuntimeError('Нет оригинала Assembly-CSharp.dll. Проверьте целостность файлов игры в Steam и повторите установку.')
     ensure_dialogue_patch(original if saved==SCRIPT_ORIG else script)
     target=GAME/TSV
     different=not target.exists() or target.read_bytes()!=data
